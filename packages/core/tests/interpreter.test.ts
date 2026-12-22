@@ -209,15 +209,10 @@ describe('integration and diagnostics', () => {
     }
   });
 
-  it.each([
-    'fn f() {}',
-    'f()',
-    'fn() {}',
-    '[1]',
-    'let x = {}',
-    '1 |> f',
-    'return 1',
-  ])('rejects deferred functionality: %s', (source) => {
-    expectError(source, 'RuntimeError', 'not supported');
-  });
+  it.each(['[1]', 'let x = {}'])(
+    'rejects deferred collections: %s',
+    (source) => {
+      expectError(source, 'RuntimeError', 'not supported');
+    },
+  );
 });

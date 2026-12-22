@@ -75,7 +75,6 @@ including inside blocks. The returned tree may be partial when errors exist.
 Recursive nesting is bounded to protect the host stack. Callable checks,
 scope checks and execution remain the responsibility of later phases.
 
-
 ## Phase 4
 
 Core provides tagged primitive values, ViperRuntimeError diagnostics and
@@ -92,7 +91,6 @@ for division by zero. Remainder uses truncation toward zero, preserving the
 dividend's sign. Ordering comparisons require two numbers. Addition accepts
 two numbers or two strings. Equality compares primitive values without
 coercion; NaN is unequal to itself and signed zeros compare equal.
-
 
 ## Phase 5
 
@@ -111,4 +109,25 @@ The statement interpreter shares an instruction budget with expression
 evaluation. Loop iterations consume instructions even when their bodies are
 empty. Break exits the nearest loop, and continue runs the increment of a
 for loop before the next condition check. Functions, returns, collections,
-calls and pipes remain deferred.
+calls and pipes were deferred at that phase.
+
+## Phase 6
+
+Named functions are registered when their declarations execute and have
+immutable bindings. Anonymous functions and named declarations create
+first-class function values that retain the defining environment. Calls
+create a child of that environment, bind mutable parameters and execute the
+body. Closures share captured bindings and separate calls create separate
+scopes. Functions without a return produce nil.
+
+The statement interpreter propagates a dedicated return flow through blocks
+and loops. Each invocation consumes its own return flow and has its own loop
+depth. The expression evaluator yields call requests to an explicit runtime
+call stack. This keeps Viper recursion independent of the host call stack.
+The configurable maxCallDepth defaults to 256 and all calls share the
+execution budget.
+
+Pipes evaluate the left operand first and once. A call-shaped right operand
+supplies the callable and explicit arguments, with the left value inserted
+first. Other right operands are evaluated as callable values. Chained pipes
+follow the left-associated AST.
