@@ -1,0 +1,9 @@
+for (let i = 0; i < 5; i += 1) {
+    print(i)
+}
+
+let count = 0
+while (count < 3) {
+    count += 1
+}
+print(count)

@@ -1,0 +1,4 @@
+let language = "Viper"
+const version = 1
+language = language + " 1.0"
+print(language, version)

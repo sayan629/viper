@@ -1,0 +1,3 @@
+let items = [10, 20, 30]
+push(items, 40)
+print(items[0], len(items))

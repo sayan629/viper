@@ -1,0 +1,3 @@
+let user = { name: "Viper", active: true }
+print(user.name)
+print(user["active"])

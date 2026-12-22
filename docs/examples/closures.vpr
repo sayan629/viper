@@ -1,0 +1,11 @@
+fn makeCounter() {
+    let count = 0
+    return fn() {
+        count += 1
+        return count
+    }
+}
+
+let counter = makeCounter()
+print(counter())
+print(counter())

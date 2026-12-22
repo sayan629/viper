@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #0b1221;
+  color: #e2e8f0;
+}
+
+.editor-surface {
+  overflow: hidden;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  background: #101b30;
+}
+
+.editor-surface .cm-editor {
+  min-height: 22rem;
+}
+
+.editor-surface .cm-content {
+  padding: 1rem 0;
+  font-family: ui-monospace, monospace;
+}
+
+.editor-surface .cm-gutters {
+  background: #14213a;
+  color: #94a3b8;
+  border-right: 1px solid #334155;
+}
+
+.editor-surface .cm-editor.cm-focused {
+  outline: 2px solid #a78bfa;
+  outline-offset: -2px;
+}

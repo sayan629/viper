@@ -1,0 +1,152 @@
+(* VIPER — FORMAL GRAMMAR
+
+Notation: | means alternative, * zero or more, + one or more,
+? optional, parentheses group expressions, quoted text literal tokens.
+Braces outside quotes denote zero or more repetitions. Special sequences
+written as ? ... ? describe character classes or contextual rules.
+Parenthesized rule parameters denote a supplied delimiter.
+*)
+
+program        = declaration* EOF ;
+
+declaration    = variableDecl
+               | functionDecl
+               | statement ;
+
+variableDecl   = variableDeclNoTerminator terminator ;
+
+variableDeclNoTerminator = ("let" | "const") IDENTIFIER
+                           ("=" expression)? ;
+
+functionDecl   = "fn" IDENTIFIER
+                 "(" parameters? ")"
+                 block ;
+
+parameters     = IDENTIFIER ("," IDENTIFIER)* ;
+
+(* Statements *)
+
+statement      = expressionStmt
+               | returnStmt
+               | ifStmt
+               | whileStmt
+               | forStmt
+               | breakStmt
+               | continueStmt
+               | block ;
+
+expressionStmt = expression terminator ;
+returnStmt     = "return" (returnLineBreak | expression? terminator) ;
+(* returnLineBreak consumes no token. A line break immediately after
+   return, including one inside a comment, ends the statement with nil.
+   In that case the expression alternative is not available. *)
+returnLineBreak = ? a line break between return and the next token ? ;
+ifStmt         = "if" "(" expression ")" statement
+                 ("else" statement)? ;
+(* An else attaches to the nearest preceding unmatched if in the same
+   statement context. Braces delimit statement contexts. *)
+whileStmt      = "while" "(" expression ")" statement ;
+forStmt        = "for" "(" forInitializer? ";"
+                 expression? ";"
+                 expression? ")" statement ;
+forInitializer = variableDeclNoTerminator | expression ;
+breakStmt      = "break" terminator ;
+continueStmt   = "continue" terminator ;
+block          = "{" declaration* "}" ;
+
+(* Expressions *)
+
+expression     = assignment ;
+assignment     = pipe (assignmentOperator assignment)? ;
+assignmentOperator = "=" | "+=" | "-=" | "*=" | "/=" ;
+pipe           = logicalOr ("|>" logicalOr)* ;
+logicalOr      = logicalAnd ("or" logicalAnd)* ;
+logicalAnd     = equality ("and" equality)* ;
+equality       = comparison (("==" | "!=") comparison)* ;
+comparison     = term (("<" | ">" | "<=" | ">=") term)* ;
+term           = factor (("+" | "-") factor)* ;
+factor         = unary (("*" | "/" | "%") unary)* ;
+unary          = ("!" | "-" | "not") unary | power ;
+power          = call ("**" unary)? ;
+call           = primary callSuffix* ;
+callSuffix     = "(" arguments? ")"
+               | "." IDENTIFIER
+               | "[" expression "]" ;
+arguments      = expression ("," expression)* ;
+
+(* Primary expressions *)
+
+primary        = NUMBER | STRING | "true" | "false" | "nil"
+               | IDENTIFIER | "(" expression ")"
+               | listLiteral | mapLiteral | anonymousFunction ;
+listLiteral    = "[" (expression ("," expression)*)? "]" ;
+mapLiteral     = "{" (mapEntry ("," mapEntry)*)? "}" ;
+mapEntry       = (IDENTIFIER | STRING) ":" expression ;
+anonymousFunction = "fn" "(" parameters? ")" block ;
+
+(* Lexical elements *)
+
+terminator     = ";" | implicitLineTerminator ;
+
+(* Context-sensitive parser rule. This consumes no token. *)
+implicitLineTerminator = ? a statement boundary satisfying the rules below ? ;
+
+(* An implicit terminator consumes no token. It is allowed before a closing
+   block brace or at end of source after a complete statement. At a line
+   break it is allowed only after a complete statement, outside parentheses,
+   brackets and explicit continuation contexts, when the next token cannot
+   continue the expression. In particular, a following binary or assignment
+   operator, pipe, call suffix, property access or index continues it.
+   A pending operand or delimiter also requires continuation. A following
+   else attaches to its matching if. Block bodies inside function expressions
+   have their own statement context even inside an enclosing expression.
+   Line breaks in comments count as line breaks between tokens. *)
+
+IDENTIFIER     = LETTER (LETTER | DIGIT | "_")* ;
+NUMBER         = DIGIT+ ("." DIGIT+)? ;
+STRING         = doubleQuote stringContent(doubleQuote) doubleQuote
+               | singleQuote stringContent(singleQuote) singleQuote ;
+
+(* The parameter is the opening delimiter. Multiline strings are unsupported.
+   Unescaped occurrences of the delimiter and line breaks are excluded. *)
+stringContent(delimiter) = (stringCharacter(delimiter) | escapeSequence)* ;
+stringCharacter(delimiter) = ? any source character except delimiter,
+    backslash, carriage return or line feed ? ;
+escapeSequence = backslash ( "n" | "t" | "r" | backslash
+                           | doubleQuote | singleQuote ) ;
+(* Unsupported or malformed escapes produce a LexicalError at the backslash,
+   with precise line and column information, in either quote style. *)
+doubleQuote    = ? U+0022 quotation mark ? ;
+singleQuote    = ? U+0027 apostrophe ? ;
+backslash      = ? U+005C reverse solidus ? ;
+
+COMMENT        = "//" character* | "/*" multilineContent "*/" ;
+character      = ? any source character except carriage return or line feed ? ;
+(* Nested block comments are unsupported. Stop at the first closing delimiter. *)
+multilineContent = { ? any source character at a position where the next
+    two characters are not the block-comment closing delimiter ? } ;
+
+LETTER         = ? ASCII A through Z or a through z, or underscore ? ;
+DIGIT          = ? ASCII 0 through 9 ? ;
+EOF            = ? end of source ? ;
+
+(* Implementation notes
+
+1. The parser handles terminators without blindly inserting semicolons
+   at every newline.
+2. Newlines inside parentheses, brackets and explicit continuation contexts
+   do not terminate expressions.
+3. A newline terminates a statement only when the previous tokens form a
+   complete statement and the next tokens do not continue that expression.
+4. Function expressions and declarations are distinguished by context.
+5. Map literals are distinguished from blocks by expression context.
+6. Assignment targets must be identifiers, indexed expressions or
+   property-access expressions.
+7. Every AST node must preserve source spans.
+8. The parser must support synchronization after recoverable errors.
+9. The pipe operator is left-associative.
+10. The parser must reject malformed pipes and invalid assignment targets.
+
+print is exclusively a native standard-library callable. Both print("Hello")
+and value |> print use ordinary callable semantics.
+*)
