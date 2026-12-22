@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
@@ -64,6 +64,18 @@ describe('CLI commands', () => {
 });
 
 describe('file execution', () => {
+  it('runs all nine documented examples', () => {
+    const examples = resolve('docs/examples');
+    const files = readdirSync(examples).filter((name) => name.endsWith('.vpr'));
+    expect(files).toHaveLength(9);
+    for (const name of files) {
+      const result = cli(['run', join(examples, name)]);
+      expect(result.status, name).toBe(0);
+      expect(result.stderr, name).toBe('');
+      expect(result.stdout, name).not.toBe('');
+    }
+  });
+
   it('runs empty and Unicode files', () => {
     expect(cli(['run', file('')])).toMatchObject({
       status: 0,

@@ -1,11 +1,15 @@
 {
   "name": "@viper/cli",
-  "version": "0.1.0",
-  "private": true,
+  "version": "1.0.0",
   "type": "module",
-  "exports": "./dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "dependencies": {
-    "@viper/core": "0.1.0"
+    "@viper/core": "1.0.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -13,5 +17,28 @@
   },
   "bin": {
     "viper": "./bin/viper.js"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sayan629/viper.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/sayan629/viper#readme",
+  "bugs": {
+    "url": "https://github.com/sayan629/viper/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "description": "Command line tools for the Viper language",
+  "publishConfig": {
+    "access": "public"
   }
 }

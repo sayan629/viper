@@ -10,9 +10,9 @@
 - `@viper/playground` provides the React and Vite interface and CodeMirror editor.
   Execution uses core in a Web Worker. Cancellation terminates the worker.
 
-Both interfaces will use the same language engine. Viper source must never be
+Both interfaces use the same language engine. Viper source must never be
 translated to JavaScript or executed with eval or new Function. The interpreter
-will enforce instruction, call-depth, collection and output limits.
+enforces instruction, call-depth, collection and output limits.
 
 ## Phase 1
 
@@ -179,3 +179,13 @@ The worker bounds source size and caps requested execution options at the
 playground limits. The UI loads bundled examples, opens and downloads source
 files, and encodes shared programs in a bounded URL fragment. Shared source
 is treated as untrusted and requires an explicit run.
+
+## Phase 10
+
+The editor loads as a separate JavaScript chunk. The Pages build uses the
+`/viper/` base path, including for the worker and its assets. Local development
+uses the root path. CI validates the workspace on Linux and Windows.
+
+The Pages workflow validates and builds before deploying. It runs only when
+manually dispatched from main with confirmation. See [release preparation](release.md)
+for configuration and approval steps.
