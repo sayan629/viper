@@ -5,11 +5,13 @@ import type {
   SourceLocation,
   UnaryExpression,
 } from '../parser/ast.js';
+import type { Evaluation } from './calls.js';
 import { ViperRuntimeError } from './errors.js';
 import { ExecutionBudget } from './budget.js';
 import type { Environment } from './environment.js';
 import {
   booleanValue,
+  functionValue,
   isTruthy,
   literalValue,
   NIL,
@@ -25,6 +27,24 @@ export interface EvaluationOptions {
 }
 
 type Frame =
+  | {
+      readonly kind: 'pipe';
+      readonly expression: Extract<Expression, { type: 'PipeExpression' }>;
+    }
+  | {
+      readonly kind: 'callee';
+      readonly expression: Expression;
+      readonly args: readonly Expression[];
+      readonly prefix: readonly RuntimeValue[];
+    }
+  | {
+      readonly kind: 'argument';
+      readonly expression: Expression;
+      readonly callee: Extract<RuntimeValue, { type: 'function' }>;
+      readonly args: readonly Expression[];
+      readonly values: RuntimeValue[];
+      readonly index: number;
+    }
   | {
       readonly kind: 'assign';
       readonly expression: Extract<
@@ -129,19 +149,21 @@ export function evaluateExpression(
   expression: Expression,
   options: EvaluationOptions = {},
 ): RuntimeValue {
-  return evaluateInEnvironment(
+  const result = evaluateInEnvironment(
     expression,
     undefined,
     new ExecutionBudget(options.maxInstructions),
-  );
+  ).next();
+  if (!result.done) throw new Error('Function call requires an interpreter');
+  return result.value;
 }
 
 /** Internal entry point sharing a program's lexical scope and instruction budget. */
-export function evaluateInEnvironment(
+export function* evaluateInEnvironment(
   expression: Expression,
   environment: Environment | undefined,
   budget: ExecutionBudget,
-): RuntimeValue {
+): Evaluation<RuntimeValue> {
   const frames: Frame[] = [{ kind: 'visit', expression }];
   let value: RuntimeValue = NIL;
   while (frames.length > 0) {
@@ -200,12 +222,41 @@ export function evaluateInEnvironment(
             break;
           }
           case 'CallExpression':
+            frames.push(
+              {
+                kind: 'callee',
+                expression: node,
+                args: node.arguments,
+                prefix: [],
+              },
+              { kind: 'visit', expression: node.callee },
+            );
+            break;
+          case 'PipeExpression':
+            frames.push(
+              { kind: 'pipe', expression: node },
+              { kind: 'visit', expression: node.left },
+            );
+            break;
+          case 'FunctionExpression':
+            if (!environment) {
+              throw new ViperRuntimeError(
+                'RuntimeError',
+                'FunctionExpression is not supported in this context',
+                node.location,
+              );
+            }
+            value = functionValue(
+              null,
+              node.parameters,
+              node.body,
+              environment,
+            );
+            break;
           case 'PropertyAccessExpression':
           case 'IndexExpression':
           case 'ListExpression':
           case 'MapExpression':
-          case 'FunctionExpression':
-          case 'PipeExpression':
             throw new ViperRuntimeError(
               'RuntimeError',
               node.type + ' is not supported in this phase',
@@ -215,6 +266,62 @@ export function evaluateInEnvironment(
             return unreachable(node);
         }
         break;
+      case 'pipe': {
+        const right = frame.expression.right;
+        const callee = right.type === 'CallExpression' ? right.callee : right;
+        const args = right.type === 'CallExpression' ? right.arguments : [];
+        frames.push(
+          { kind: 'callee', expression: right, args, prefix: [value] },
+          { kind: 'visit', expression: callee },
+        );
+        break;
+      }
+      case 'callee': {
+        if (value.type !== 'function') {
+          throw new ViperRuntimeError(
+            'TypeError',
+            'Value of type ' + value.type + ' is not callable',
+            frame.expression.location,
+          );
+        }
+        if (frame.args.length === 0) {
+          value = yield {
+            callee: value,
+            arguments: frame.prefix,
+            location: frame.expression.location,
+          };
+        } else {
+          frames.push(
+            {
+              kind: 'argument',
+              expression: frame.expression,
+              callee: value,
+              args: frame.args,
+              values: [...frame.prefix],
+              index: 0,
+            },
+            { kind: 'visit', expression: frame.args[0]! },
+          );
+        }
+        break;
+      }
+      case 'argument': {
+        frame.values.push(value);
+        const index = frame.index + 1;
+        if (index < frame.args.length) {
+          frames.push(
+            { ...frame, index },
+            { kind: 'visit', expression: frame.args[index]! },
+          );
+        } else {
+          value = yield {
+            callee: frame.callee,
+            arguments: frame.values,
+            location: frame.expression.location,
+          };
+        }
+        break;
+      }
       case 'unary':
         value = unary(frame.expression, value);
         break;

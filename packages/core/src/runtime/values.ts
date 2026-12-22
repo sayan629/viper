@@ -1,4 +1,5 @@
-import type { LiteralExpression } from '../parser/ast.js';
+import type { Environment } from './environment.js';
+import type { BlockStatement, LiteralExpression } from '../parser/ast.js';
 
 export type NumberValue = { readonly type: 'number'; readonly value: number };
 export type StringValue = { readonly type: 'string'; readonly value: string };
@@ -7,7 +8,26 @@ export type BooleanValue = {
   readonly value: boolean;
 };
 export type NilValue = { readonly type: 'nil'; readonly value: null };
-export type RuntimeValue = NumberValue | StringValue | BooleanValue | NilValue;
+export type FunctionValue = {
+  readonly type: 'function';
+  readonly value: {
+    readonly name: string | null;
+    readonly parameters: readonly string[];
+    readonly body: BlockStatement;
+    readonly closure: Environment;
+  };
+};
+export type RuntimeValue =
+  NumberValue | StringValue | BooleanValue | NilValue | FunctionValue;
+
+export function functionValue(
+  name: string | null,
+  parameters: readonly string[],
+  body: BlockStatement,
+  closure: Environment,
+): FunctionValue {
+  return { type: 'function', value: { name, parameters, body, closure } };
+}
 export type RuntimeType = RuntimeValue['type'];
 
 export const NIL: NilValue = Object.freeze({ type: 'nil', value: null });

@@ -1,7 +1,11 @@
 import type { SourceLocation } from '../parser/ast.js';
 
 export type RuntimeErrorCategory =
-  'RuntimeError' | 'TypeError' | 'ReferenceError' | 'ExecutionLimitError';
+  | 'RuntimeError'
+  | 'TypeError'
+  | 'ReferenceError'
+  | 'ExecutionLimitError'
+  | 'StackOverflowError';
 
 export class ViperRuntimeError extends Error {
   constructor(

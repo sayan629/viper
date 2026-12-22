@@ -3,6 +3,7 @@ export {
   TRUE,
   FALSE,
   numberValue,
+  functionValue,
   stringValue,
   booleanValue,
   literalValue,
@@ -15,6 +16,7 @@ export {
   type StringValue,
   type BooleanValue,
   type NilValue,
+  type FunctionValue,
 } from './values.js';
 export { ViperRuntimeError, type RuntimeErrorCategory } from './errors.js';
 export { evaluateExpression, type EvaluationOptions } from './evaluator.js';
