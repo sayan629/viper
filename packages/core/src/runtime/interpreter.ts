@@ -248,20 +248,54 @@ function unreachable(value: never): never {
   throw new Error('Unknown statement: ' + String(value));
 }
 
+/** A persistent lexical scope for interactive execution. */
+export interface ExecutionSession {
+  readonly output: readonly string[];
+  execute(program: Program): ExecutionResult;
+}
+
+export function createExecutionSession(
+  options: ExecutionOptions = {},
+): ExecutionSession {
+  const settings = { ...options };
+  const budget = new ExecutionBudget(settings.maxInstructions);
+  const resources = new Resources(settings, budget);
+  let environment: Environment | undefined;
+  return {
+    get output() {
+      return [...resources.output];
+    },
+    execute(program) {
+      if (!environment) {
+        const builtins = new Environment();
+        installBuiltins(builtins, program.location);
+        environment = builtins.child();
+      }
+      budget.reset();
+      resources.resetOutput();
+      return executeInEnvironment(program, environment, settings, resources);
+    },
+  };
+}
+
 /** Execute a parsed program in a fresh lexical environment. */
 export function executeProgram(
   program: Program,
   options: ExecutionOptions = {},
 ): ExecutionResult {
+  return createExecutionSession(options).execute(program);
+}
+
+function executeInEnvironment(
+  program: Program,
+  environment: Environment,
+  options: ExecutionOptions,
+  resources: Resources,
+): ExecutionResult {
   const maxDepth = options.maxCallDepth ?? 256;
   if (!Number.isSafeInteger(maxDepth) || maxDepth < 0)
     throw new RangeError('maxCallDepth must be a nonnegative safe integer');
-  const budget = new ExecutionBudget(options.maxInstructions);
-  const resources = new Resources(options, budget);
-  const builtins = new Environment();
-  installBuiltins(builtins, program.location);
-  const environment = builtins.child();
-  const interpreter = new StatementInterpreter(budget, resources);
+  const interpreter = new StatementInterpreter(resources.budget, resources);
   const stack: Evaluation<RuntimeValue>[] = [
     interpreter.run(program, environment),
   ];

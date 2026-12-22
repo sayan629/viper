@@ -19,4 +19,4 @@ The language specification and grammar govern syntax. Later phases must preserve
 the shared core and execution safety requirements. Phase 5 does not authorize
 work on any later phase.
 
-Phase 7 is complete. CLI and REPL work requires approval for Phase 8.
+Phase 8 is complete. Browser execution requires approval for Phase 9.
