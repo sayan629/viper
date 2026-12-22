@@ -10,7 +10,7 @@ phase.
 4. Expression evaluation.
 5. Variables, scope and control flow.
 6. Functions, closures and pipe execution.
-7. Standard library.
+7. Data structures and standard library.
 8. CLI and REPL.
 9. Browser execution and playground features.
 10. Deployment and release validation.
@@ -19,4 +19,4 @@ The language specification and grammar govern syntax. Later phases must preserve
 the shared core and execution safety requirements. Phase 5 does not authorize
 work on any later phase.
 
-Phase 6 is complete. Standard library work requires approval for Phase 7.
+Phase 7 is complete. CLI and REPL work requires approval for Phase 8.

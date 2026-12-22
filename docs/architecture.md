@@ -131,3 +131,22 @@ Pipes evaluate the left operand first and once. A call-shaped right operand
 supplies the callable and explicit arguments, with the left value inserted
 first. Other right operands are evaluated as callable values. Chained pipes
 follow the left-associated AST.
+
+## Phase 7
+
+Lists and maps retain private mutable storage and use reference identity.
+Index and property access share validation and assignment logic. The runtime
+tracks collection references to validate nesting after mutations, including
+mutations to collections held by other collections. Cycles are supported
+and appear as <cycle> during formatting.
+
+Native functions are immutable bindings in a parent environment. They use
+the same call stack as Viper functions, and functional utilities yield
+callback requests through that stack. Callback iteration uses a snapshot.
+Each execution captures print output in the result's output array.
+
+Execution options configure maxCollectionSize (10,000), maxRangeSize
+(10,000), maxOutputSize (100,000 UTF-16 code units), maxStringSize
+(1,000,000), and maxNestingDepth (128, maximum 256). Instruction and call-depth
+limits also apply to native work and callbacks. Collection traversal and
+range generation consume instructions.

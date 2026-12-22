@@ -5,6 +5,12 @@ import type {
   SourceLocation,
   UnaryExpression,
 } from '../parser/ast.js';
+import {
+  collectionKey,
+  readCollection,
+  writeCollection,
+} from './collections.js';
+import { Resources } from './resources.js';
 import type { Evaluation } from './calls.js';
 import { ViperRuntimeError } from './errors.js';
 import { ExecutionBudget } from './budget.js';
@@ -12,6 +18,8 @@ import type { Environment } from './environment.js';
 import {
   booleanValue,
   functionValue,
+  ListValue,
+  MapValue,
   isTruthy,
   literalValue,
   NIL,
@@ -26,7 +34,40 @@ export interface EvaluationOptions {
   readonly maxInstructions?: number;
 }
 
+type Access = Extract<
+  Expression,
+  { type: 'IndexExpression' | 'PropertyAccessExpression' }
+>;
+type Assignment = Extract<Expression, { type: 'AssignmentExpression' }>;
+type CollectionLiteral = Extract<
+  Expression,
+  { type: 'ListExpression' | 'MapExpression' }
+>;
 type Frame =
+  | {
+      readonly kind: 'collect';
+      readonly expression: CollectionLiteral;
+      readonly values: RuntimeValue[];
+      readonly index: number;
+    }
+  | {
+      readonly kind: 'accessObject';
+      readonly expression: Access;
+      readonly assignment: Assignment | null;
+    }
+  | {
+      readonly kind: 'accessKey';
+      readonly expression: Access;
+      readonly object: RuntimeValue;
+      readonly assignment: Assignment | null;
+    }
+  | {
+      readonly kind: 'collectionWrite';
+      readonly expression: Assignment;
+      readonly object: RuntimeValue;
+      readonly key: number | string;
+      readonly previous: RuntimeValue | null;
+    }
   | {
       readonly kind: 'pipe';
       readonly expression: Extract<Expression, { type: 'PipeExpression' }>;
@@ -94,6 +135,7 @@ function binary(
   expression: Pick<BinaryExpression, 'operator' | 'location'>,
   left: RuntimeValue,
   right: RuntimeValue,
+  resources: Resources,
 ): RuntimeValue {
   const location = expression.location;
   switch (expression.operator) {
@@ -103,6 +145,7 @@ function binary(
       return booleanValue(!valuesEqual(left, right));
     case T.Plus:
       if (left.type === 'string' && right.type === 'string') {
+        resources.checkString(left.value.length + right.value.length, location);
         return stringValue(left.value + right.value);
       }
       if (left.type === 'number' && right.type === 'number') {
@@ -163,6 +206,7 @@ export function* evaluateInEnvironment(
   expression: Expression,
   environment: Environment | undefined,
   budget: ExecutionBudget,
+  resources = new Resources({}, budget),
 ): Evaluation<RuntimeValue> {
   const frames: Frame[] = [{ kind: 'visit', expression }];
   let value: RuntimeValue = NIL;
@@ -174,6 +218,8 @@ export function* evaluateInEnvironment(
         budget.tick(node.location);
         switch (node.type) {
           case 'LiteralExpression':
+            if (typeof node.value === 'string')
+              resources.checkString(node.value.length, node.location);
             value = literalValue(node.value);
             break;
           case 'GroupingExpression':
@@ -202,7 +248,18 @@ export function* evaluateInEnvironment(
             value = environment.get(node.name, node.location);
             break;
           case 'AssignmentExpression': {
-            if (!environment || node.target.type !== 'IdentifierExpression') {
+            if (node.target.type !== 'IdentifierExpression') {
+              frames.push(
+                {
+                  kind: 'accessObject',
+                  expression: node.target,
+                  assignment: node,
+                },
+                { kind: 'visit', expression: node.target.object },
+              );
+              break;
+            }
+            if (!environment) {
               throw new ViperRuntimeError(
                 'RuntimeError',
                 'Assignment target is not supported in this context',
@@ -255,16 +312,171 @@ export function* evaluateInEnvironment(
             break;
           case 'PropertyAccessExpression':
           case 'IndexExpression':
-          case 'ListExpression':
-          case 'MapExpression':
-            throw new ViperRuntimeError(
-              'RuntimeError',
-              node.type + ' is not supported in this phase',
-              node.location,
+            if (!environment)
+              throw new ViperRuntimeError(
+                'RuntimeError',
+                node.type + ' requires an interpreter',
+                node.location,
+              );
+            frames.push(
+              { kind: 'accessObject', expression: node, assignment: null },
+              { kind: 'visit', expression: node.object },
             );
+            break;
+          case 'ListExpression':
+          case 'MapExpression': {
+            if (!environment)
+              throw new ViperRuntimeError(
+                'RuntimeError',
+                node.type + ' requires an interpreter',
+                node.location,
+              );
+            const length =
+              node.type === 'ListExpression'
+                ? node.elements.length
+                : node.entries.length;
+            if (node.type === 'ListExpression')
+              resources.checkSize(length, node.location);
+            else {
+              const keys = new Set<string>();
+              for (const entry of node.entries) {
+                resources.budget.tick(entry.location);
+                resources.checkString(entry.key.length, entry.location);
+                keys.add(entry.key);
+                resources.checkSize(keys.size, node.location);
+              }
+            }
+            if (length === 0) {
+              value =
+                node.type === 'ListExpression'
+                  ? new ListValue([])
+                  : new MapValue([]);
+              resources.validateCollection(value, node.location);
+            } else {
+              const first =
+                node.type === 'ListExpression'
+                  ? node.elements[0]!
+                  : node.entries[0]!.value;
+              frames.push(
+                { kind: 'collect', expression: node, values: [], index: 0 },
+                { kind: 'visit', expression: first },
+              );
+            }
+            break;
+          }
           default:
             return unreachable(node);
         }
+        break;
+      case 'collect': {
+        frame.values.push(value);
+        const node = frame.expression;
+        const index = frame.index + 1;
+        const length =
+          node.type === 'ListExpression'
+            ? node.elements.length
+            : node.entries.length;
+        if (index < length) {
+          const next =
+            node.type === 'ListExpression'
+              ? node.elements[index]!
+              : node.entries[index]!.value;
+          frames.push({ ...frame, index }, { kind: 'visit', expression: next });
+        } else {
+          value =
+            node.type === 'ListExpression'
+              ? new ListValue(frame.values)
+              : new MapValue(
+                  node.entries.map(
+                    (entry, i) => [entry.key, frame.values[i]!] as const,
+                  ),
+                );
+          resources.validateCollection(value, node.location);
+        }
+        break;
+      }
+      case 'accessObject': {
+        const object = value;
+        if (frame.expression.type === 'IndexExpression') {
+          frames.push(
+            {
+              kind: 'accessKey',
+              expression: frame.expression,
+              object,
+              assignment: frame.assignment,
+            },
+            { kind: 'visit', expression: frame.expression.index },
+          );
+          break;
+        }
+        value = stringValue(frame.expression.property);
+        const key = collectionKey(object, value, frame.expression.location);
+        if (frame.assignment === null) value = readCollection(object, key);
+        else {
+          const previous =
+            frame.assignment.operator === T.Equal
+              ? null
+              : readCollection(object, key);
+          frames.push(
+            {
+              kind: 'collectionWrite',
+              expression: frame.assignment,
+              object,
+              key,
+              previous,
+            },
+            { kind: 'visit', expression: frame.assignment.value },
+          );
+        }
+        break;
+      }
+      case 'accessKey': {
+        const key = collectionKey(
+          frame.object,
+          value,
+          frame.expression.location,
+        );
+        if (frame.assignment === null)
+          value = readCollection(frame.object, key);
+        else {
+          const previous =
+            frame.assignment.operator === T.Equal
+              ? null
+              : readCollection(frame.object, key);
+          frames.push(
+            {
+              kind: 'collectionWrite',
+              expression: frame.assignment,
+              object: frame.object,
+              key,
+              previous,
+            },
+            { kind: 'visit', expression: frame.assignment.value },
+          );
+        }
+        break;
+      }
+      case 'collectionWrite':
+        if (frame.previous !== null)
+          value = binary(
+            {
+              operator: compoundOperator(
+                frame.expression.operator,
+                frame.expression.location,
+              ),
+              location: frame.expression.location,
+            },
+            frame.previous,
+            value,
+            resources,
+          );
+        writeCollection(
+          frame.object,
+          frame.key,
+          value,
+          resources,
+          frame.expression.target.location,
+        );
         break;
       case 'pipe': {
         const right = frame.expression.right;
@@ -343,7 +555,7 @@ export function* evaluateInEnvironment(
         break;
       }
       case 'right':
-        value = binary(frame.expression, frame.left, value);
+        value = binary(frame.expression, frame.left, value, resources);
         break;
       case 'assign': {
         if (frame.previous !== null) {
@@ -355,6 +567,7 @@ export function* evaluateInEnvironment(
             { operator, location: frame.expression.location },
             frame.previous,
             value,
+            resources,
           );
         }
         frame.environment.assign(

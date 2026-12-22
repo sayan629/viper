@@ -209,10 +209,8 @@ describe('integration and diagnostics', () => {
     }
   });
 
-  it.each(['[1]', 'let x = {}'])(
-    'rejects deferred collections: %s',
-    (source) => {
-      expectError(source, 'RuntimeError', 'not supported');
-    },
-  );
+  it('reports invalid collection access', () => {
+    expectError('let x = [1]\nx[2]', 'RuntimeError', 'out of bounds');
+    expectError('let x = {}\nx[1]', 'TypeError', 'key must be a string');
+  });
 });

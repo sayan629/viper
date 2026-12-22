@@ -18,6 +18,7 @@ export {
   type NilValue,
   type FunctionValue,
 } from './values.js';
+export { type ResourceOptions } from './resources.js';
 export { ViperRuntimeError, type RuntimeErrorCategory } from './errors.js';
 export { evaluateExpression, type EvaluationOptions } from './evaluator.js';
 

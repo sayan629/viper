@@ -10,15 +10,79 @@ export type BooleanValue = {
 export type NilValue = { readonly type: 'nil'; readonly value: null };
 export type FunctionValue = {
   readonly type: 'function';
-  readonly value: {
-    readonly name: string | null;
-    readonly parameters: readonly string[];
-    readonly body: BlockStatement;
-    readonly closure: Environment;
-  };
+  readonly value: ViperFunction | NativeFunction;
 };
+export interface ViperFunction {
+  readonly kind: 'viper';
+  readonly name: string | null;
+  readonly parameters: readonly string[];
+  readonly body: BlockStatement;
+  readonly closure: Environment;
+}
+export interface NativeFunction {
+  readonly kind: 'native';
+  readonly name: string;
+}
 export type RuntimeValue =
-  NumberValue | StringValue | BooleanValue | NilValue | FunctionValue;
+  | NumberValue
+  | StringValue
+  | BooleanValue
+  | NilValue
+  | FunctionValue
+  | ListValue
+  | MapValue;
+
+/** Collections keep their storage private. Iteration returns snapshots. */
+export class ListValue {
+  readonly type = 'list';
+  readonly #items: RuntimeValue[];
+  constructor(items: readonly RuntimeValue[]) {
+    this.#items = [...items];
+  }
+  get length(): number {
+    return this.#items.length;
+  }
+  get(index: number): RuntimeValue {
+    return this.#items[index]!;
+  }
+  set(index: number, value: RuntimeValue): void {
+    this.#items[index] = value;
+  }
+  push(value: RuntimeValue): void {
+    this.#items.push(value);
+  }
+  pop(): RuntimeValue {
+    return this.#items.pop() ?? NIL;
+  }
+  snapshot(): RuntimeValue[] {
+    return [...this.#items];
+  }
+}
+export class MapValue {
+  readonly type = 'map';
+  readonly #items: Map<string, RuntimeValue>;
+  constructor(entries: readonly (readonly [string, RuntimeValue])[]) {
+    this.#items = new Map(entries);
+  }
+  get size(): number {
+    return this.#items.size;
+  }
+  has(key: string): boolean {
+    return this.#items.has(key);
+  }
+  get(key: string): RuntimeValue {
+    return this.#items.get(key) ?? NIL;
+  }
+  set(key: string, value: RuntimeValue): void {
+    this.#items.set(key, value);
+  }
+  delete(key: string): void {
+    this.#items.delete(key);
+  }
+  entries(): [string, RuntimeValue][] {
+    return [...this.#items];
+  }
+}
 
 export function functionValue(
   name: string | null,
@@ -26,7 +90,10 @@ export function functionValue(
   body: BlockStatement,
   closure: Environment,
 ): FunctionValue {
-  return { type: 'function', value: { name, parameters, body, closure } };
+  return {
+    type: 'function',
+    value: { kind: 'viper', name, parameters, body, closure },
+  };
 }
 export type RuntimeType = RuntimeValue['type'];
 
@@ -68,5 +135,7 @@ export function isTruthy(value: RuntimeValue): boolean {
 }
 
 export function valuesEqual(left: RuntimeValue, right: RuntimeValue): boolean {
+  if (left.type === 'list' || left.type === 'map') return left === right;
+  if (right.type === 'list' || right.type === 'map') return false;
   return left.type === right.type && left.value === right.value;
 }

@@ -4,6 +4,8 @@ import type {
   Program,
   VariableDeclaration,
 } from '../parser/ast.js';
+import { Resources, type ResourceOptions } from './resources.js';
+import { invokeNative, installBuiltins } from './stdlib.js';
 import { ExecutionBudget } from './budget.js';
 import type { CallRequest, Evaluation } from './calls.js';
 import { Environment } from './environment.js';
@@ -11,7 +13,7 @@ import { ViperRuntimeError } from './errors.js';
 import { evaluateInEnvironment, type EvaluationOptions } from './evaluator.js';
 import { functionValue, isTruthy, NIL, type RuntimeValue } from './values.js';
 
-export interface ExecutionOptions extends EvaluationOptions {
+export interface ExecutionOptions extends EvaluationOptions, ResourceOptions {
   /** Maximum simultaneous Viper calls. Defaults to 256. */
   readonly maxCallDepth?: number;
 }
@@ -19,6 +21,8 @@ export interface ExecutionOptions extends EvaluationOptions {
 export interface ExecutionResult {
   /** A snapshot of bindings declared in the program's outermost scope. */
   readonly globals: ReadonlyMap<string, RuntimeValue>;
+  /** Captured output chunks, each including its trailing newline. */
+  readonly output: readonly string[];
 }
 
 type Flow =
@@ -28,13 +32,21 @@ type Flow =
   | { readonly type: 'return'; readonly value: RuntimeValue };
 
 class StatementInterpreter {
-  constructor(private readonly budget: ExecutionBudget) {}
+  constructor(
+    private readonly budget: ExecutionBudget,
+    private readonly resources: Resources,
+  ) {}
 
   private *evaluate(
     expression: Expression,
     environment: Environment,
   ): Evaluation<RuntimeValue> {
-    return yield* evaluateInEnvironment(expression, environment, this.budget);
+    return yield* evaluateInEnvironment(
+      expression,
+      environment,
+      this.budget,
+      this.resources,
+    );
   }
 
   private *variable(
@@ -197,7 +209,16 @@ class StatementInterpreter {
   }
 
   *invoke(request: CallRequest): Evaluation<RuntimeValue> {
-    const { parameters, body, closure, name } = request.callee.value;
+    const callable = request.callee.value;
+    if (callable.kind === 'native') {
+      return yield* invokeNative(
+        callable.name,
+        request.arguments,
+        request.location,
+        this.resources,
+      );
+    }
+    const { parameters, body, closure, name } = callable;
     if (parameters.length !== request.arguments.length) {
       throw new ViperRuntimeError(
         'TypeError',
@@ -235,10 +256,12 @@ export function executeProgram(
   const maxDepth = options.maxCallDepth ?? 256;
   if (!Number.isSafeInteger(maxDepth) || maxDepth < 0)
     throw new RangeError('maxCallDepth must be a nonnegative safe integer');
-  const environment = new Environment();
-  const interpreter = new StatementInterpreter(
-    new ExecutionBudget(options.maxInstructions),
-  );
+  const budget = new ExecutionBudget(options.maxInstructions);
+  const resources = new Resources(options, budget);
+  const builtins = new Environment();
+  installBuiltins(builtins, program.location);
+  const environment = builtins.child();
+  const interpreter = new StatementInterpreter(budget, resources);
   const stack: Evaluation<RuntimeValue>[] = [
     interpreter.run(program, environment),
   ];
@@ -259,5 +282,5 @@ export function executeProgram(
       value = NIL;
     }
   }
-  return { globals: environment.snapshot() };
+  return { globals: environment.snapshot(), output: [...resources.output] };
 }

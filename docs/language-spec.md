@@ -567,3 +567,28 @@ These features may be considered for future versions.
   `LexicalError` with precise line and column information. The location points
   to the backslash that begins the invalid escape. This applies to both
   single-quoted and double-quoted strings.
+
+## 19. Collection and standard library decisions
+
+Lists use zero-based, finite integer indexes. Reading or assigning outside
+the current bounds is an error. Maps accept string keys, and dot access is
+equivalent to access by the corresponding string key. Missing keys read as nil.
+The last value wins for duplicate literal keys. Lists and maps compare by
+reference identity.
+
+Built-in names are immutable bindings in a parent scope and may be shadowed
+by declarations. Print accepts any number of arguments, separates them with
+spaces, adds a newline and returns nil. String conversion formats values using
+the same representation as print. Strings inside collections are quoted,
+maps use key-value notation, and cyclic references appear as <cycle>.
+Type names match the runtime tags, including function, list and map.
+Number conversion accepts numbers and trimmed numeric strings and rejects
+empty or invalid strings and other types.
+
+Push appends to a list and returns nil. Pop removes and returns the last item,
+or nil for an empty list. Range accepts stop, start and stop, or start, stop
+and step. The default step is 1, the end is exclusive and zero step is an
+error. Map and filter accept a list and a callable. Reduce accepts a list,
+a callable and an initial accumulator. Map and filter call their callback
+with each item. Reduce passes the accumulator followed by the item.
+Callbacks iterate over a snapshot of the input list.
