@@ -1,7 +1,6 @@
 {
   "name": "@viper/core",
-  "version": "0.1.0",
-  "private": true,
+  "version": "1.0.0",
   "type": "module",
   "exports": {
     ".": {
@@ -11,5 +10,27 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sayan629/viper.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/sayan629/viper#readme",
+  "bugs": {
+    "url": "https://github.com/sayan629/viper/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "description": "Viper language engine",
+  "publishConfig": {
+    "access": "public"
   }
 }

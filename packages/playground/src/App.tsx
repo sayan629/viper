@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Editor, type EditorHandle } from './components/Editor';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import type { EditorHandle } from './components/Editor';
 import { examples, INITIAL_SOURCE } from './examples';
 import {
   ExecutionController,
@@ -7,6 +14,10 @@ import {
 } from './execution-controller';
 import { MAX_SOURCE_LENGTH, type ExecutionResponse } from './protocol';
 import { decodeShare, encodeShare } from './share';
+
+const Editor = lazy(() =>
+  import('./components/Editor').then((module) => ({ default: module.Editor })),
+);
 
 type Status = 'idle' | 'running' | 'finished' | 'stopped' | 'failed';
 
@@ -160,16 +171,24 @@ export function App() {
             </label>
           </div>
           <div className="px-4 pb-4 sm:px-5">
-            <Editor
-              ref={editor}
-              value={source}
-              onRun={run}
-              onChange={(next) => {
-                setSource(next);
-                setSelected('');
-                setShareLink('');
-              }}
-            />
+            <Suspense
+              fallback={
+                <p role="status" className="py-4 text-sm text-slate-400">
+                  Loading editor…
+                </p>
+              }
+            >
+              <Editor
+                ref={editor}
+                value={source}
+                onRun={run}
+                onChange={(next) => {
+                  setSource(next);
+                  setSelected('');
+                  setShareLink('');
+                }}
+              />
+            </Suspense>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <button
                 className="button-primary"

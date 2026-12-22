@@ -19,4 +19,4 @@ The language specification and grammar govern syntax. Later phases must preserve
 the shared core and execution safety requirements. Phase 5 does not authorize
 work on any later phase.
 
-Phase 9 is complete. Deployment and release validation require approval for Phase 10.
+Phase 10 prepares release packaging and a manually triggered Pages deployment. Public deployment and npm publication require explicit approval.

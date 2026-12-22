@@ -1,6 +1,6 @@
 {
   "name": "@viper/playground",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,8 +14,21 @@
     "@codemirror/state": "^6.0.0",
     "@codemirror/view": "^6.0.0",
     "@lezer/highlight": "^1.2.5",
-    "@viper/core": "^0.1.0",
+    "@viper/core": "1.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sayan629/viper.git",
+    "directory": "packages/playground"
+  },
+  "homepage": "https://github.com/sayan629/viper#readme",
+  "bugs": {
+    "url": "https://github.com/sayan629/viper/issues"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
