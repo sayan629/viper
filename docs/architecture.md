@@ -74,3 +74,21 @@ Recovery skips malformed statements to a boundary and resumes where possible,
 including inside blocks. The returned tree may be partial when errors exist.
 Recursive nesting is bounded to protect the host stack. Callable checks,
 scope checks and execution remain the responsibility of later phases.
+
+
+## Phase 4
+
+Core provides tagged primitive values, ViperRuntimeError diagnostics and
+evaluateExpression(expression, options). The evaluator walks the existing AST
+using an explicit frame stack. Each visited expression consumes one instruction
+from the configurable maxInstructions budget, which defaults to 100,000.
+Short-circuited operands consume no instructions.
+
+This API evaluates primitive expressions only. Identifiers, assignments,
+calls, access expressions, collections, functions and pipes report an explicit
+runtime error if evaluated. No statement execution or environment is provided.
+Numbers use JavaScript double arithmetic, including infinities and NaN
+for division by zero. Remainder uses truncation toward zero, preserving the
+dividend's sign. Ordering comparisons require two numbers. Addition accepts
+two numbers or two strings. Equality compares primitive values without
+coercion; NaN is unequal to itself and signed zeros compare equal.
