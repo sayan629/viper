@@ -6,6 +6,8 @@ import type {
   UnaryExpression,
 } from '../parser/ast.js';
 import { ViperRuntimeError } from './errors.js';
+import { ExecutionBudget } from './budget.js';
+import type { Environment } from './environment.js';
 import {
   booleanValue,
   isTruthy,
@@ -23,6 +25,16 @@ export interface EvaluationOptions {
 }
 
 type Frame =
+  | {
+      readonly kind: 'assign';
+      readonly expression: Extract<
+        Expression,
+        { type: 'AssignmentExpression' }
+      >;
+      readonly environment: Environment;
+      readonly name: string;
+      readonly previous: RuntimeValue | null;
+    }
   | { readonly kind: 'visit'; readonly expression: Expression }
   | { readonly kind: 'unary'; readonly expression: UnaryExpression }
   | { readonly kind: 'left'; readonly expression: BinaryExpression }
@@ -59,7 +71,7 @@ function unary(expression: UnaryExpression, value: RuntimeValue): RuntimeValue {
 }
 
 function binary(
-  expression: BinaryExpression,
+  expression: Pick<BinaryExpression, 'operator' | 'location'>,
   left: RuntimeValue,
   right: RuntimeValue,
 ): RuntimeValue {
@@ -117,26 +129,27 @@ export function evaluateExpression(
   expression: Expression,
   options: EvaluationOptions = {},
 ): RuntimeValue {
-  const limit = options.maxInstructions ?? 100_000;
-  if (!Number.isSafeInteger(limit) || limit < 0) {
-    throw new RangeError('maxInstructions must be a nonnegative safe integer');
-  }
+  return evaluateInEnvironment(
+    expression,
+    undefined,
+    new ExecutionBudget(options.maxInstructions),
+  );
+}
+
+/** Internal entry point sharing a program's lexical scope and instruction budget. */
+export function evaluateInEnvironment(
+  expression: Expression,
+  environment: Environment | undefined,
+  budget: ExecutionBudget,
+): RuntimeValue {
   const frames: Frame[] = [{ kind: 'visit', expression }];
   let value: RuntimeValue = NIL;
-  let instructions = 0;
   while (frames.length > 0) {
     const frame = frames.pop()!;
     const node = frame.expression;
     switch (frame.kind) {
       case 'visit':
-        if (instructions >= limit) {
-          throw new ViperRuntimeError(
-            'ExecutionLimitError',
-            'Expression instruction limit exceeded',
-            node.location,
-          );
-        }
-        instructions++;
+        budget.tick(node.location);
         switch (node.type) {
           case 'LiteralExpression':
             value = literalValue(node.value);
@@ -157,7 +170,35 @@ export function evaluateExpression(
             );
             break;
           case 'IdentifierExpression':
-          case 'AssignmentExpression':
+            if (!environment) {
+              throw new ViperRuntimeError(
+                'RuntimeError',
+                'Identifier requires an environment',
+                node.location,
+              );
+            }
+            value = environment.get(node.name, node.location);
+            break;
+          case 'AssignmentExpression': {
+            if (!environment || node.target.type !== 'IdentifierExpression') {
+              throw new ViperRuntimeError(
+                'RuntimeError',
+                'Assignment target is not supported in this context',
+                node.location,
+              );
+            }
+            const name = node.target.name;
+            environment.ensureWritable(name, node.target.location);
+            const previous =
+              node.operator === T.Equal
+                ? null
+                : environment.get(name, node.target.location);
+            frames.push(
+              { kind: 'assign', expression: node, environment, name, previous },
+              { kind: 'visit', expression: node.value },
+            );
+            break;
+          }
           case 'CallExpression':
           case 'PropertyAccessExpression':
           case 'IndexExpression':
@@ -167,7 +208,7 @@ export function evaluateExpression(
           case 'PipeExpression':
             throw new ViperRuntimeError(
               'RuntimeError',
-              node.type + ' is outside Phase 4',
+              node.type + ' is not supported in this phase',
               node.location,
             );
           default:
@@ -197,6 +238,25 @@ export function evaluateExpression(
       case 'right':
         value = binary(frame.expression, frame.left, value);
         break;
+      case 'assign': {
+        if (frame.previous !== null) {
+          const operator = compoundOperator(
+            frame.expression.operator,
+            frame.expression.location,
+          );
+          value = binary(
+            { operator, location: frame.expression.location },
+            frame.previous,
+            value,
+          );
+        }
+        frame.environment.assign(
+          frame.name,
+          value,
+          frame.expression.target.location,
+        );
+        break;
+      }
     }
   }
   return value;
@@ -204,4 +264,23 @@ export function evaluateExpression(
 
 function unreachable(value: never): never {
   throw new Error('Unknown expression: ' + String(value));
+}
+
+function compoundOperator(operator: T, location: SourceLocation): T {
+  switch (operator) {
+    case T.PlusEqual:
+      return T.Plus;
+    case T.MinusEqual:
+      return T.Minus;
+    case T.StarEqual:
+      return T.Star;
+    case T.SlashEqual:
+      return T.Slash;
+    default:
+      throw new ViperRuntimeError(
+        'RuntimeError',
+        'Unsupported assignment operator',
+        location,
+      );
+  }
 }

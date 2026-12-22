@@ -16,5 +16,5 @@ phase.
 10. Deployment and release validation.
 
 The language specification and grammar govern syntax. Later phases must preserve
-the shared core and execution safety requirements. Phase 4 does not authorize
+the shared core and execution safety requirements. Phase 5 does not authorize
 work on any later phase.

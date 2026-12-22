@@ -92,3 +92,23 @@ for division by zero. Remainder uses truncation toward zero, preserving the
 dividend's sign. Ordering comparisons require two numbers. Addition accepts
 two numbers or two strings. Equality compares primitive values without
 coercion; NaN is unequal to itself and signed zeros compare equal.
+
+
+## Phase 5
+
+executeProgram(program, options) executes a parsed program in a fresh
+environment and returns a snapshot of its global bindings. Each environment
+owns its bindings and resolves names through its parent. Blocks create child
+scopes; a for loop creates a scope for its initializer and clauses. Declarations
+in a block remain local to that block.
+
+A let declaration without an initializer starts at nil. A const declaration
+requires an initializer at execution time. Duplicate declarations, writes to
+constants and loop control outside a loop produce runtime diagnostics.
+Undefined names produce ReferenceError.
+
+The statement interpreter shares an instruction budget with expression
+evaluation. Loop iterations consume instructions even when their bodies are
+empty. Break exits the nearest loop, and continue runs the increment of a
+for loop before the next condition check. Functions, returns, collections,
+calls and pipes remain deferred.
