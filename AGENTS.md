@@ -13,3 +13,10 @@
 - Report actual test and build results.
 - Run npm test, npm run lint and npm run build before completing a phase.
 - Do not commit, push or deploy without explicit authorization.
+
+## Git workflow
+
+- After each completed, verified update, commit and push to origin.
+- Use short, natural commit messages describing the actual change.
+- Avoid conventional commit prefixes and automated or AI attribution.
+- Keep commits meaningful and never manufacture activity for achievements.
