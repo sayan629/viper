@@ -5,12 +5,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json && vite build"
+    "build": "tsc -p tsconfig.json && vite build",
+    "predev": "npm run build -w @viper/core"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
     "@codemirror/state": "^6.0.0",
     "@codemirror/view": "^6.0.0",
+    "@lezer/highlight": "^1.2.5",
+    "@viper/core": "^0.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   }
