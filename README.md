@@ -1,6 +1,6 @@
 # Viper
 
-Viper is a pipe-oriented programming language and browser playground. Phase 3 adds a parser and AST to the standalone lexer. Program execution is planned for later phases.
+Viper is a pipe-oriented programming language and browser playground. The core supports parsing and execution with lexical closures, collections, pipes and a standard library.
 
 ## Development
 
@@ -18,7 +18,7 @@ The playground development server prints its local URL.
 
 ## Packages
 
-- `packages/core` contains the future language engine and has no runtime dependencies.
+- `packages/core` contains the language engine and has no runtime dependencies.
 - `packages/cli` depends on core and will provide the terminal interface.
 - `packages/playground` provides the React and CodeMirror editing surface.
 
@@ -37,3 +37,10 @@ Pass the tokens from tokenize(source) to parse(tokens) after checking lexer
 errors. The result contains a Program and an errors array. Syntax errors may
 leave a partial tree. See the Phase 3 section of the architecture guide for
 locations and recovery.
+
+## Execution API
+
+After checking the errors returned by tokenize and parse, pass the parsed
+program to executeProgram(program, options). The result contains global
+bindings and captured print output as an array of newline-terminated strings.
+See [architecture](docs/architecture.md#phase-7) for resource options.
