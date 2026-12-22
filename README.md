@@ -1,6 +1,6 @@
 # Viper
 
-Viper is a pipe-oriented programming language and browser playground. Phase 1 provides the workspace foundation and an editable source surface. Program execution is planned for later phases.
+Viper is a pipe-oriented programming language and browser playground. Phase 2 adds a standalone lexer to the workspace foundation. Program execution is planned for later phases.
 
 ## Development
 
@@ -23,3 +23,10 @@ The playground development server prints its local URL.
 - `packages/playground` provides the React and CodeMirror editing surface.
 
 See [the language specification](docs/language-spec.md), [grammar](docs/grammar.ebnf) and [implementation plan](docs/implementation-plan.md).
+
+## Lexer API
+
+After building core, import \`tokenize\` from \`@viper/core\` in a workspace
+consumer. It returns \`{ tokens, errors }\` and always includes a final EOF
+token. Check \`errors\` before treating the tokens as valid. See
+[architecture](docs/architecture.md#phase-2) for source positions and recovery.
