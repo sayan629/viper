@@ -8,8 +8,7 @@
 - `@viper/cli` depends on core. It handles file execution,
   the REPL, terminal diagnostics and exit codes.
 - `@viper/playground` provides the React and Vite interface and CodeMirror editor.
-  Future execution will use core in a Web Worker. Cancellation will terminate
-  the worker.
+  Execution uses core in a Web Worker. Cancellation terminates the worker.
 
 Both interfaces will use the same language engine. Viper source must never be
 translated to JavaScript or executed with eval or new Function. The interpreter
@@ -166,3 +165,17 @@ expression results. Execution before a runtime error may retain changes.
 
 The CLI uses exit codes 0 for success, 64 for usage, 65 for lexical or syntax
 errors, 66 for file access and 70 for runtime errors.
+
+## Phase 9
+
+The React playground owns editor and output state. CodeMirror provides
+editing, highlighting, history and diagnostic navigation. An execution
+controller creates a dedicated module worker for each run. The worker calls
+the same core lexer, parser and interpreter used by the CLI and returns
+structured diagnostics and captured output. Stopping or replacing a run
+terminates the worker; late messages are ignored.
+
+The worker bounds source size and caps requested execution options at the
+playground limits. The UI loads bundled examples, opens and downloads source
+files, and encodes shared programs in a bounded URL fragment. Shared source
+is treated as untrusted and requires an explicit run.

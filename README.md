@@ -70,3 +70,16 @@ errors, 66 for file access errors and 70 for runtime errors. Diagnostics go
 to stderr and include the file, line, column and a source pointer when
 available. Program output goes to stdout, including output captured before
 a runtime error.
+
+## Browser playground
+
+Run `npm run dev` and open the local URL printed by Vite. The editor supports
+Viper syntax highlighting, examples, opening and downloading .vpr files,
+reset, and share links. Run with the button or Ctrl/Cmd+Enter. Stop terminates
+the active worker. Select a diagnostic to navigate to its source.
+
+Execution uses the core interpreter in a dedicated Web Worker. Output is
+captured until execution finishes or a runtime error occurs. Shared links
+encode source in the URL fragment and never run it automatically. Links are
+limited to 12,000 UTF-8 bytes. The playground limits source size to 100,000
+UTF-16 code units and applies core execution limits. No backend is required.
