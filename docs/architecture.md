@@ -49,3 +49,28 @@ identifier remains a property-access token.
 Token categories include punctuation, operators, numbers, strings, identifiers,
 the exact case-sensitive Viper keywords and EOF. Native names such as `print`
 remain identifiers.
+
+## Phase 3
+
+The core exports parse(tokens), returning a Program and ParserError array.
+Pass the complete lexer token stream including EOF and check lexer errors
+first. An invalid token stream without exactly one final EOF is an API
+contract violation and throws TypeError.
+
+The AST uses discriminated unions for declarations, statements and
+expressions. Every node has a location with inclusive start and exclusive
+end positions. The program spans the entire source. Grouping expressions
+preserve parentheses, and pipes retain their own left-associated nodes.
+Binary nodes represent arithmetic, comparison and short-circuit operators
+using the lexer token type.
+
+Recursive descent follows the precedence levels in the language specification.
+The parser consumes continuing operators and call suffixes across lines.
+Statement terminators use token line positions, closing braces and EOF.
+A newline after return always ends that statement.
+
+Parser errors carry a SyntaxError category, message, token, line and column.
+Recovery skips malformed statements to a boundary and resumes where possible,
+including inside blocks. The returned tree may be partial when errors exist.
+Recursive nesting is bounded to protect the host stack. Callable checks,
+scope checks and execution remain the responsibility of later phases.
