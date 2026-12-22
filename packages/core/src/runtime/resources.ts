@@ -91,6 +91,11 @@ export class Resources {
     visit(value, parentDepth + 1);
   }
 
+  resetOutput(): void {
+    this.output.length = 0;
+    this.outputSize = 0;
+  }
+
   get remainingOutput(): number {
     return this.outputLimit - this.outputSize;
   }

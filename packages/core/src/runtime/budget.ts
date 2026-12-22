@@ -14,6 +14,10 @@ export class ExecutionBudget {
     this.limit = limit;
   }
 
+  reset(): void {
+    this.used = 0;
+  }
+
   tick(location: SourceLocation): void {
     if (this.used >= this.limit) {
       throw new ViperRuntimeError(

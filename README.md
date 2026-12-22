@@ -19,7 +19,7 @@ The playground development server prints its local URL.
 ## Packages
 
 - `packages/core` contains the language engine and has no runtime dependencies.
-- `packages/cli` depends on core and will provide the terminal interface.
+- `packages/cli` depends on core and provides the terminal interface.
 - `packages/playground` provides the React and CodeMirror editing surface.
 
 See [the language specification](docs/language-spec.md), [grammar](docs/grammar.ebnf) and [implementation plan](docs/implementation-plan.md).
@@ -44,3 +44,29 @@ After checking the errors returned by tokenize and parse, pass the parsed
 program to executeProgram(program, options). The result contains global
 bindings and captured print output as an array of newline-terminated strings.
 See [architecture](docs/architecture.md#phase-7) for resource options.
+
+## CLI
+
+From the repository root, run `npm ci` and `npm run build`. The workspace
+provides the `viper` npm binary. For a command that builds the core and CLI
+before running, use `npm run viper -- <arguments>`.
+
+~~~sh
+npm run viper -- --help
+npm run viper -- --version
+npm run viper -- run docs/examples/closures.vpr
+npm run viper -- repl
+~~~
+
+After building, `npm exec -- viper --help` also invokes the binary.
+Running `viper` without arguments starts the REPL. Enter one complete
+statement or expression per line. Bindings and functions persist, and errors
+allow the next submission to run. Use `:exit` or `:quit` to leave. EOF and
+Ctrl+C end the session. Expressions are evaluated without automatic echo.
+Use `print` to display a value. Multiline submissions are not supported.
+
+Exit codes are 0 for success, 64 for usage errors, 65 for lexical or syntax
+errors, 66 for file access errors and 70 for runtime errors. Diagnostics go
+to stderr and include the file, line, column and a source pointer when
+available. Program output goes to stdout, including output captured before
+a runtime error.

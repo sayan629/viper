@@ -24,6 +24,8 @@ export { evaluateExpression, type EvaluationOptions } from './evaluator.js';
 
 export {
   executeProgram,
+  createExecutionSession,
+  type ExecutionSession,
   type ExecutionOptions,
   type ExecutionResult,
 } from './interpreter.js';

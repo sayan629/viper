@@ -5,7 +5,7 @@
 - `@viper/core` will contain lexical analysis, parsing, AST definitions, resolution,
   interpretation, diagnostics and the standard library. It has no runtime
   dependencies and uses neither Node.js nor browser APIs.
-- `@viper/cli` depends on core. Its future responsibilities include file execution,
+- `@viper/cli` depends on core. It handles file execution,
   the REPL, terminal diagnostics and exit codes.
 - `@viper/playground` provides the React and Vite interface and CodeMirror editor.
   Future execution will use core in a Web Worker. Cancellation will terminate
@@ -150,3 +150,19 @@ Execution options configure maxCollectionSize (10,000), maxRangeSize
 (1,000,000), and maxNestingDepth (128, maximum 256). Instruction and call-depth
 limits also apply to native work and callbacks. Collection traversal and
 range generation consume instructions.
+
+## Phase 8
+
+The CLI reads UTF-8 files and passes source through the core lexer, parser
+and interpreter. It formats core diagnostics with one-based source locations
+and a caret. Terminal formatting and process exit codes stay in the CLI.
+
+The REPL uses createExecutionSession to retain a lexical environment between
+submissions. Each submission receives a fresh instruction and output budget,
+while collection tracking persists for the session. Source positions are
+associated with their original submissions so errors in earlier closures
+can show the correct context. Submissions are single-line and do not echo
+expression results. Execution before a runtime error may retain changes.
+
+The CLI uses exit codes 0 for success, 64 for usage, 65 for lexical or syntax
+errors, 66 for file access and 70 for runtime errors.

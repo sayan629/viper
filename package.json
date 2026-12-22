@@ -18,7 +18,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "build": "npm run build -w @viper/core && npm run build -w @viper/cli && npm run build -w @viper/playground"
+    "build": "npm run build -w @viper/core && npm run build -w @viper/cli && npm run build -w @viper/playground",
+    "viper": "npm run build -w @viper/core && npm run build -w @viper/cli && node packages/cli/dist/main.js"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
