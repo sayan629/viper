@@ -90,7 +90,7 @@ export const Editor = forwardRef<EditorHandle, EditorProps>(function Editor(
           }),
           EditorView.theme(
             {
-              '&': { color: '#e2e8f0', backgroundColor: '#101b30' },
+              '&': { color: '#e2e8f0', backgroundColor: '#1d2330' },
               '.cm-content': { caretColor: '#a78bfa' },
               '.cm-cursor': { borderLeftColor: '#a78bfa' },
               '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {

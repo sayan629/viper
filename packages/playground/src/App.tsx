@@ -5,6 +5,8 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent,
+  type PointerEvent,
 } from 'react';
 import type { EditorHandle } from './components/Editor';
 import { examples, INITIAL_SOURCE } from './examples';
@@ -20,6 +22,7 @@ const Editor = lazy(() =>
 );
 
 type Status = 'idle' | 'running' | 'finished' | 'stopped' | 'failed';
+type OutputTab = 'output' | 'diagnostics';
 
 function initialProgram(): { source: string; notice: string } {
   try {
@@ -44,14 +47,19 @@ export function App() {
   const [result, setResult] = useState<ExecutionResponse | null>(null);
   const [runSource, setRunSource] = useState('');
   const [shareLink, setShareLink] = useState('');
+  const [tab, setTab] = useState<OutputTab>('output');
+  const [split, setSplit] = useState(50);
   const editor = useRef<EditorHandle>(null);
   const controller = useRef<ExecutionController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const workspace = useRef<HTMLDivElement>(null);
+  const menu = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     const receive = (event: ExecutionEvent) => {
       if (event.type === 'finished') {
         setResult(event.result);
+        setTab(event.result.diagnostics.length ? 'diagnostics' : 'output');
         setStatus('finished');
       } else if (event.type === 'failed') {
         setNotice(event.message);
@@ -77,6 +85,7 @@ export function App() {
     setNotice('');
     setResult(null);
     setRunSource(source);
+    setTab('output');
     controller.current?.run({ source });
   }, [source, status]);
 
@@ -87,6 +96,7 @@ export function App() {
     setStatus('idle');
     setNotice('');
     setShareLink('');
+    setTab('output');
   };
 
   const share = async () => {
@@ -115,244 +125,289 @@ export function App() {
     );
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'program.vpr';
+    link.download = 'main.vpr';
     link.click();
     URL.revokeObjectURL(url);
   };
 
+  const resize = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const bounds = workspace.current?.getBoundingClientRect();
+    if (bounds)
+      setSplit(
+        Math.max(
+          25,
+          Math.min(75, (100 * (event.clientX - bounds.left)) / bounds.width),
+        ),
+      );
+  };
+
+  const resizeWithKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    setSplit((value) =>
+      Math.max(25, Math.min(75, value + (event.key === 'ArrowRight' ? 5 : -5))),
+    );
+  };
+
   const stale = result !== null && source !== runSource;
   return (
-    <main className="mx-auto max-w-[1500px] px-4 py-6 sm:px-8 lg:px-12">
-      <header className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-slate-700/70 pb-6">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.24em] text-cyan-300">
-            <span className="h-2 w-2 rounded-full bg-cyan-300" /> Viper language
-          </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-50 sm:text-4xl">
-            Playground
-          </h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Write, run and share Viper programs in your browser.
-          </p>
-        </div>
-        <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-400">
-          Local execution
-        </span>
-      </header>
-
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <section className="panel min-w-0" aria-labelledby="editor-heading">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Workspace</p>
-              <h2 id="editor-heading" className="panel-title">
-                Source editor
-              </h2>
-            </div>
-            <label className="flex items-center gap-2 text-xs text-slate-400">
-              Example
-              <select
-                className="control max-w-44"
-                value={selected}
-                onChange={(event) => {
-                  const id = event.target.value;
-                  const example = examples.find((item) => item.id === id);
-                  if (example) replaceSource(example.source);
-                  setSelected(id);
-                }}
-              >
-                <option value="">Custom</option>
-                {examples.map(({ id }) => (
-                  <option key={id} value={id}>
-                    {id}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="px-4 pb-4 sm:px-5">
-            <Suspense
-              fallback={
-                <p role="status" className="py-4 text-sm text-slate-400">
-                  Loading editor…
-                </p>
-              }
-            >
-              <Editor
-                ref={editor}
-                value={source}
-                onRun={run}
-                onChange={(next) => {
-                  setSource(next);
-                  setSelected('');
-                  setShareLink('');
-                }}
-              />
-            </Suspense>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <button
-                className="button-primary"
-                onClick={run}
-                disabled={
-                  status === 'running' || source.length > MAX_SOURCE_LENGTH
-                }
-              >
-                Run program
-              </button>
-              <button
-                className="button"
-                onClick={() => controller.current?.stop()}
-                disabled={status !== 'running'}
-              >
-                Stop
-              </button>
-              <span className="ml-auto text-xs text-slate-500">
-                Ctrl / Cmd + Enter
-              </span>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-700/70 pt-4">
-              <input
-                ref={fileInput}
-                type="file"
-                accept=".vpr,text/plain"
-                className="hidden"
-                onChange={async (event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  if (!file) return;
-                  if (file.size > MAX_SOURCE_LENGTH * 4) {
-                    setNotice('File exceeds the source size limit.');
-                    return;
-                  }
-                  try {
-                    const text = await file.text();
-                    if (text.length > MAX_SOURCE_LENGTH) {
-                      setNotice('File exceeds the source size limit.');
-                      return;
-                    }
-                    replaceSource(text);
-                    setSelected('');
-                  } catch {
-                    setNotice('Unable to read the selected file.');
-                  }
-                }}
-              />
-              <button
-                className="button"
-                onClick={() => fileInput.current?.click()}
-              >
-                Open .vpr
-              </button>
-              <button className="button" onClick={download}>
-                Download
-              </button>
-              <button
-                className="button"
-                onClick={() => {
-                  replaceSource(INITIAL_SOURCE);
-                  setSelected('');
-                }}
-              >
-                Reset
-              </button>
-              <button className="button" onClick={() => void share()}>
-                Share
-              </button>
-            </div>
-            {shareLink && (
-              <label className="mt-3 block text-xs text-slate-400">
-                Share link
-                <input
-                  className="control mt-1 w-full"
-                  readOnly
-                  value={shareLink}
-                  onFocus={(event) => event.target.select()}
-                />
+    <main className="ide" aria-label="Viper playground">
+      <div
+        className="workspace"
+        ref={workspace}
+        style={{
+          gridTemplateColumns: `minmax(0, ${split}fr) 6px minmax(0, ${100 - split}fr)`,
+        }}
+      >
+        <section className="pane source-pane" aria-label="Source editor">
+          <div className="pane-bar">
+            <span className="pane-tab active">main.vpr</span>
+            <div className="bar-actions">
+              <label className="example-select">
+                <span className="sr-only">Load example</span>
+                <select
+                  value={selected}
+                  onChange={(event) => {
+                    const id = event.target.value;
+                    const example = examples.find((item) => item.id === id);
+                    if (example) replaceSource(example.source);
+                    setSelected(id);
+                  }}
+                >
+                  <option value="">Examples</option>
+                  {examples.map(({ id }) => (
+                    <option key={id} value={id}>
+                      {id}
+                    </option>
+                  ))}
+                </select>
               </label>
-            )}
-            {source.length > MAX_SOURCE_LENGTH && (
-              <p role="alert" className="mt-3 text-sm text-amber-300">
-                Source exceeds the playground size limit.
-              </p>
-            )}
-          </div>
-        </section>
-
-        <section className="panel min-w-0" aria-labelledby="output-heading">
-          <div className="panel-header">
-            <div>
-              <p className="eyebrow">Execution</p>
-              <h2 id="output-heading" className="panel-title">
-                Output
-              </h2>
+              {status === 'running' ? (
+                <button
+                  className="run-button"
+                  onClick={() => controller.current?.stop()}
+                >
+                  ■ Stop
+                </button>
+              ) : (
+                <button
+                  className="run-button"
+                  onClick={run}
+                  disabled={source.length > MAX_SOURCE_LENGTH}
+                >
+                  Run ▶
+                </button>
+              )}
             </div>
-            <button
-              className="button"
-              onClick={() => {
-                setResult(null);
-                setNotice('');
-                if (status !== 'running') setStatus('idle');
-              }}
-            >
-              Clear
-            </button>
           </div>
-          <div className="px-4 pb-5 sm:px-5">
-            <p role="status" className="mb-3 text-xs text-slate-400">
+          <Suspense
+            fallback={
+              <p className="loading" role="status">
+                Loading editor…
+              </p>
+            }
+          >
+            <Editor
+              ref={editor}
+              value={source}
+              onRun={run}
+              onChange={(next) => {
+                setSource(next);
+                setSelected('');
+                setShareLink('');
+              }}
+            />
+          </Suspense>
+          {source.length > MAX_SOURCE_LENGTH && (
+            <p className="source-warning" role="alert">
+              Source exceeds the playground size limit.
+            </p>
+          )}
+        </section>
+        <div
+          className="splitter"
+          role="separator"
+          aria-label="Resize editor and output"
+          aria-orientation="vertical"
+          aria-valuemin={25}
+          aria-valuemax={75}
+          aria-valuenow={Math.round(split)}
+          tabIndex={0}
+          onPointerDown={(event) =>
+            event.currentTarget.setPointerCapture(event.pointerId)
+          }
+          onPointerMove={resize}
+          onKeyDown={resizeWithKeys}
+        >
+          <span />
+        </div>
+        <section className="pane output-pane" aria-label="Execution results">
+          <div className="pane-bar">
+            <div className="output-tabs" aria-label="Result views">
+              <button
+                className={`pane-tab ${tab === 'output' ? 'active' : ''}`}
+                aria-pressed={tab === 'output'}
+                onClick={() => setTab('output')}
+              >
+                Output
+              </button>
+              <button
+                className={`pane-tab ${tab === 'diagnostics' ? 'active' : ''}`}
+                aria-pressed={tab === 'diagnostics'}
+                onClick={() => setTab('diagnostics')}
+              >
+                Diagnostics
+                {result?.diagnostics.length
+                  ? ` (${result.diagnostics.length})`
+                  : ''}
+              </button>
+            </div>
+            <div className="bar-actions">
+              <button
+                className="icon-button"
+                title="Share program"
+                aria-label="Share program"
+                onClick={() => void share()}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  aria-hidden="true"
+                >
+                  <circle cx="18" cy="5" r="3" />
+                  <circle cx="6" cy="12" r="3" />
+                  <circle cx="18" cy="19" r="3" />
+                  <path d="m9 10 6-4M9 14l6 4" />
+                </svg>
+              </button>
+              <details className="actions-menu" ref={menu}>
+                <summary
+                  className="icon-button"
+                  aria-label="Program actions"
+                  title="Program actions"
+                >
+                  ⋮
+                </summary>
+                <div
+                  className="menu-items"
+                  onClick={() => {
+                    if (menu.current) menu.current.open = false;
+                  }}
+                >
+                  <button onClick={() => fileInput.current?.click()}>
+                    Open .vpr
+                  </button>
+                  <button onClick={download}>Download .vpr</button>
+                  <button
+                    onClick={() => {
+                      replaceSource(INITIAL_SOURCE);
+                      setSelected('');
+                    }}
+                  >
+                    Reset editor
+                  </button>
+                  <button
+                    onClick={() => {
+                      setResult(null);
+                      setNotice('');
+                      if (status !== 'running') setStatus('idle');
+                    }}
+                  >
+                    Clear output
+                  </button>
+                </div>
+              </details>
+            </div>
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".vpr,text/plain"
+            hidden
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (!file) return;
+              if (file.size > MAX_SOURCE_LENGTH * 4) {
+                setNotice('File exceeds the source size limit.');
+                return;
+              }
+              try {
+                const text = await file.text();
+                if (text.length > MAX_SOURCE_LENGTH) {
+                  setNotice('File exceeds the source size limit.');
+                  return;
+                }
+                replaceSource(text);
+                setSelected('');
+              } catch {
+                setNotice('Unable to read the selected file.');
+              }
+            }}
+          />
+          <div className="result-body">
+            <p className="status-line" role="status">
               {
                 {
-                  idle: 'Ready',
+                  idle: '',
                   running: 'Running in worker',
                   finished: 'Execution finished',
                   stopped: 'Execution stopped',
                   failed: 'Execution failed',
                 }[status]
               }
-              {stale ? ' - Results are from an earlier edit' : ''}
+              {stale && ' · Results from an earlier edit'}
             </p>
-            <pre aria-label="Program output" className="console-output">
-              {result?.output.join('') ||
-                (status === 'idle'
-                  ? 'Run a program to see its output.'
-                  : 'No output.')}
-            </pre>
-            {result && result.diagnostics.length > 0 && (
-              <div className="mt-4">
-                <h3 className="mb-2 text-sm font-semibold text-rose-300">
-                  Diagnostics
-                </h3>
-                <ul className="space-y-2">
-                  {result.diagnostics.map((diagnostic, index) => (
-                    <li key={index}>
-                      <button
-                        className="diagnostic"
-                        disabled={stale}
-                        onClick={() =>
-                          editor.current?.focusLocation(
-                            diagnostic.line,
-                            diagnostic.column,
-                            diagnostic.endLine,
-                            diagnostic.endColumn,
-                          )
-                        }
-                      >
-                        <span className="font-semibold">
-                          {diagnostic.category}
-                        </span>
-                        <span className="ml-2 text-xs">
-                          {diagnostic.line}:{diagnostic.column}
-                        </span>
-                        <span className="mt-1 block">{diagnostic.message}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            {tab === 'output' ? (
+              <pre className="console-output" aria-label="Program output">
+                {result?.output.join('') ||
+                  (status === 'finished' ? 'No output.' : '')}
+              </pre>
+            ) : result?.diagnostics.length ? (
+              <ul className="diagnostics-list">
+                {result.diagnostics.map((diagnostic, index) => (
+                  <li key={index}>
+                    <button
+                      className="diagnostic"
+                      disabled={stale}
+                      onClick={() =>
+                        editor.current?.focusLocation(
+                          diagnostic.line,
+                          diagnostic.column,
+                          diagnostic.endLine,
+                          diagnostic.endColumn,
+                        )
+                      }
+                    >
+                      <strong>
+                        {diagnostic.category} · {diagnostic.line}:
+                        {diagnostic.column}
+                      </strong>
+                      <span>{diagnostic.message}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="empty-state">No diagnostics.</p>
             )}
             {notice && (
-              <p role="status" className="mt-3 text-sm text-amber-300">
+              <p className="notice" role="status">
                 {notice}
               </p>
+            )}
+            {shareLink && (
+              <label className="share-field">
+                Share link
+                <input
+                  readOnly
+                  value={shareLink}
+                  onFocus={(event) => event.target.select()}
+                />
+              </label>
             )}
           </div>
         </section>
