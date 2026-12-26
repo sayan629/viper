@@ -29,7 +29,9 @@ Run `node packages/cli/bin/viper.js repl` after building. Enter one statement pe
 
 ## Playground
 
-Run `npm run dev` and open the URL printed by Vite. Edit source, choose an example, run with Ctrl/Cmd+Enter, or stop an active run. Select a diagnostic to navigate to its location. Programs can be opened, downloaded as `.vpr` files, reset, or shared using a bounded URL fragment. Shared programs never run automatically.
+Run `npm run dev` and open the URL printed by Vite. The editor and output appear side by side on desktop and stack on smaller screens. Drag the divider or use its arrow keys to resize the panes.
+
+Choose an example above the editor, run with Ctrl/Cmd+Enter, or stop an active run. Select a diagnostic to navigate to its location. The menu above the output contains file, reset and clear actions. Use the share button to create a bounded URL fragment. Shared programs never run automatically.
 
 Execution happens in a dedicated Web Worker. Output is returned when execution finishes or encounters a runtime error. Stopping terminates the worker. The playground requires no backend.
 
